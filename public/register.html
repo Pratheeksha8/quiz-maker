@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quiz Maker - Register</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f4f4;
+      margin: 0;
+      padding: 0;
+    }
+    header {
+      background: #6200ea;
+      color: white;
+      padding: 15px;
+      text-align: center;
+    }
+    main {
+      max-width: 400px;
+      margin: 40px auto;
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    }
+    h2 {
+      text-align: center;
+      margin-top: 0;
+    }
+    input {
+      width: 100%;
+      padding: 10px;
+      margin: 8px 0;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+    }
+    button {
+      width: 100%;
+      padding: 10px;
+      background: #6200ea;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #4b00b3;
+    }
+    .message {
+      text-align: center;
+      margin-top: 10px;
+      color: #333;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Welcome to Quiz Maker</h1>
+  </header>
+
+  <main>
+    <h2>Create an Account</h2>
+    <input type="email" id="email" placeholder="Email" />
+    <input type="password" id="password" placeholder="Password (6+ chars)" />
+    <button id="registerBtn">Register</button>
+    <div class="message" id="message"></div>
+     <p style="text-align:center; margin-top:15px;">
+    Already have an account? <a href="login.html" style="color:#6200ea; text-decoration:none;">Login</a>
+  </p>
+  </main>
+
+  <!-- Firebase SDK auto-initialized by /__/firebase/init.js -->
+  <script defer src="/__/firebase/12.1.0/firebase-app-compat.js"></script>
+  <script defer src="/__/firebase/12.1.0/firebase-auth-compat.js"></script>
+  <script defer src="/__/firebase/init.js"></script>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const auth = firebase.auth();
+
+      // Map Firebase error codes to friendly messages
+      const errorMessages = {
+        "auth/email-already-in-use": "This email is already registered. Please log in instead.",
+        "auth/invalid-email": "Please enter a valid email address.",
+        "auth/weak-password": "Your password is too weak. Please use at least 6 characters.",
+        "auth/missing-password": "Please enter your password.",
+      };
+
+      document.getElementById("registerBtn").addEventListener("click", async () => {
+        const email = document.getElementById("email").value.trim();
+        const password = document.getElementById("password").value.trim();
+        const messageDiv = document.getElementById("message");
+
+        if (!email || !password) {
+          messageDiv.textContent = "Please fill in all fields.";
+          messageDiv.style.color = "red";
+          return;
+        }
+
+        try {
+          await auth.createUserWithEmailAndPassword(email, password);
+          messageDiv.style.color = "green";
+          messageDiv.textContent = "✅ Registration successful!";
+        } catch (error) {
+          messageDiv.style.color = "red";
+          messageDiv.textContent = errorMessages[error.code] || "Something went wrong. Please try again.";
+        }
+      });
+    });
+  </script>
+</body>
+</html>

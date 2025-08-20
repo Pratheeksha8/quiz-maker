@@ -1,0 +1,240 @@
+<!DOCTYPE html> 
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Quiz Maker - Create Quiz</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    text-align: center;
+    background: linear-gradient(135deg, #e4d9ff, #f4f4f4);
+    position: relative;
+    overflow-x: hidden;
+  }
+  body::before, body::after {
+    content: '';
+    position: absolute;
+    width: 500px;
+    height: 500px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(98,0,234,0.25), transparent 70%);
+    filter: blur(100px);
+    z-index: -1;
+  }
+  body::before { top: -150px; left: -150px; }
+  body::after { bottom: -150px; right: -150px; }
+  
+  header {
+    background: #6200ea;
+    color: white;
+    padding: 20px;
+    font-size: 1.6rem;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+   
+    position: relative; /* needed for absolute positioning inside */
+  text-align: center; /* center the title */
+  }
+  header a {
+     position: absolute;
+  left: 20px; /* keep it on the left side */
+  top: 50%;
+  transform: translateY(-50%);
+    background: white;
+    color: #6200ea;
+    padding: 8px 15px;
+    border-radius: 6px;
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: bold;
+    transition: all 0.3s ease;
+  }
+  header a:hover {
+    background: #e4d9ff;
+  }
+
+  main {
+    max-width: 800px;
+    margin: 30px auto;
+    background: white;
+    padding: 20px;
+    border-radius: 15px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+  }
+  input, textarea, select {
+    width: 100%;
+    padding: 10px;
+    margin: 8px 0;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+    font-size: 1rem;
+  }
+  button {
+    padding: 10px 20px;
+    background: #6200ea;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 1rem;
+    margin-top: 10px;
+  }
+  button:hover {
+    background: #4b00b3;
+  }
+  .question {
+    background: #f9f9f9;
+    padding: 15px;
+    margin-top: 15px;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+  }
+  .remove-btn {
+    background: crimson;
+    margin-top: 5px;
+  }
+  /* Smooth notification */
+  #statusMessage {
+    font-weight: bold;
+    padding: 10px;
+    margin-top: 15px;
+    border-radius: 6px;
+    display: none;
+    transition: opacity 0.5s ease;
+  }
+  #statusMessage.show {
+    display: block;
+    opacity: 1;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <a href="index.html">⬅ Back</a>
+  <span>Create a New Quiz</span>
+ 
+</header>
+
+<main>
+  <h2>Quiz Details</h2>
+  <input type="text" id="quizTitle" placeholder="Quiz Title" required />
+  <textarea id="quizDescription" placeholder="Quiz Description"></textarea>
+
+  <h2>Questions</h2>
+  <div id="questionsContainer"></div>
+  <button type="button" onclick="addQuestion()">➕ Add Question</button>
+  <br><br>
+  <button type="button" onclick="saveQuiz()">💾 Save Quiz</button>
+  <p id="statusMessage"></p>
+</main>
+
+<!-- Firebase SDK -->
+<script defer src="/__/firebase/12.1.0/firebase-app-compat.js"></script>
+<script defer src="/__/firebase/12.1.0/firebase-auth-compat.js"></script>
+<script defer src="/__/firebase/12.1.0/firebase-firestore-compat.js"></script>
+<script defer src="/__/firebase/init.js"></script>
+
+<script>
+  window.onload = () => {
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+    const statusMsg = document.getElementById('statusMessage');
+
+    function showMessage(message, color) {
+      statusMsg.textContent = message;
+      statusMsg.style.background = color === 'green' ? '#d4edda' : '#f8d7da';
+      statusMsg.style.color = color === 'green' ? '#155724' : '#721c24';
+      statusMsg.classList.add('show');
+      setTimeout(() => {
+        statusMsg.classList.remove('show');
+      }, 3000);
+    }
+
+    function addQuestion() {
+      const container = document.getElementById('questionsContainer');
+      const div = document.createElement('div');
+      div.className = 'question';
+      div.innerHTML = `
+        <input type="text" placeholder="Question" class="questionText" required />
+        <input type="text" placeholder="Option 1" class="option" required />
+        <input type="text" placeholder="Option 2" class="option" required />
+        <input type="text" placeholder="Option 3" class="option" />
+        <input type="text" placeholder="Option 4" class="option" />
+        <select class="correctAnswer">
+          <option value="">Select correct answer</option>
+          <option value="1">Option 1</option>
+          <option value="2">Option 2</option>
+          <option value="3">Option 3</option>
+          <option value="4">Option 4</option>
+        </select>
+        <button type="button" class="remove-btn" onclick="this.parentElement.remove()">Remove Question</button>
+      `;
+      container.appendChild(div);
+    }
+
+    async function saveQuiz() {
+      const title = document.getElementById('quizTitle').value.trim();
+      const description = document.getElementById('quizDescription').value.trim();
+      const questions = [];
+
+      document.querySelectorAll('.question').forEach(q => {
+        const questionText = q.querySelector('.questionText').value.trim();
+        const options = Array.from(q.querySelectorAll('.option'))
+          .map(o => o.value.trim())
+          .filter(o => o);
+        const correctAnswer = q.querySelector('.correctAnswer').value;
+
+        if (questionText && options.length >= 2 && correctAnswer) {
+          questions.push({
+            question: questionText,
+            options,
+            correctAnswer: parseInt(correctAnswer)
+          });
+        }
+      });
+
+      if (!title || questions.length === 0) {
+        showMessage('⚠ Please fill in quiz title and at least one complete question.', 'red');
+        return;
+      }
+
+      const user = auth.currentUser;
+      if (!user) {
+        window.location.href = "login.html";
+        return;
+      }
+
+      try {
+        await db.collection('quizzes').add({
+          title,
+          description,
+          questions,
+          createdBy: user.email,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        showMessage('✅ Quiz saved successfully!', 'green');
+      } catch (err) {
+        console.error(err);
+        showMessage('❌ Error saving quiz.', 'red');
+      }
+    }
+
+    auth.onAuthStateChanged(user => {
+      if (!user) {
+        window.location.href = "login.html";
+      }
+    });
+
+    window.addQuestion = addQuestion;
+    window.saveQuiz = saveQuiz;
+
+    addQuestion();
+  };
+</script>
+
+</body>
+</html>

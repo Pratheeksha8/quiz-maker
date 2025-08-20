@@ -1,0 +1,253 @@
+<!DOCTYPE html> 
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Quiz Maker - Available Quizzes</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    text-align: center;
+    background: linear-gradient(135deg, #d4f0ff, #f4f4f4);
+  }
+  header {
+    background: #0288d1;
+    color: white;
+    padding: 20px;
+    font-size: 1.6rem;
+    position: relative;
+  }
+  .back-btn {
+    position: absolute;
+    left: 20px;
+    top: 20px;
+    padding: 6px 12px;
+    background: white;
+    color: #0288d1;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  .back-btn:hover {
+    background: #f0f0f0;
+  }
+  main {
+    max-width: 800px;
+    margin: 30px auto;
+    background: white;
+    padding: 20px;
+    border-radius: 15px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+  }
+  .search-bar {
+    margin-bottom: 20px;
+  }
+  .search-bar input {
+    width: 100%;
+    padding: 10px;
+    font-size: 1rem;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+  }
+  .quiz-card {
+    background: #f9f9f9;
+    padding: 15px;
+    margin: 10px 0;
+    border-radius: 10px;
+    text-align: left;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+  }
+  button {
+    padding: 8px 15px;
+    background: #0288d1;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  button:hover {
+    background: #01579b;
+  }
+  .question-box {
+    margin-top: 20px;
+  }
+  .option-btn {
+    display: block;
+    margin: 5px auto;
+    padding: 8px;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+    width: 100%;
+    cursor: pointer;
+  }
+  .answers-list {
+    text-align: left;
+    margin-top: 20px;
+    background: #f9f9f9;
+    padding: 10px;
+    border-radius: 8px;
+  }
+  .answers-list p {
+    margin: 5px 0;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <button class="back-btn" onclick="window.location.href='dashboard.html'">← Back</button>
+  Available Quizzes
+</header>
+
+<main>
+  <!-- Search bar -->
+  <div class="search-bar">
+    <input type="text" id="searchInput" placeholder="🔍 Search quizzes by title..." oninput="filterQuizzes()">
+  </div>
+
+  <div id="quizList"></div>
+
+  <div id="quizContainer" style="display:none;">
+    <h2 id="quizTitle"></h2>
+    <p id="quizDescription"></p>
+    <div class="question-box">
+      <p id="questionText"></p>
+      <div id="optionsContainer"></div>
+    </div>
+    <p id="progress"></p>
+  </div>
+
+  <div id="resultContainer" style="display:none;">
+    <h2>Quiz Results</h2>
+    <p id="scoreText"></p>
+    <div id="correctAnswers" class="answers-list"></div>
+    <button onclick="location.reload()">Take Another Quiz</button>
+  </div>
+</main>
+
+<!-- Firebase SDK -->
+<script defer src="/__/firebase/12.1.0/firebase-app-compat.js"></script>
+<script defer src="/__/firebase/12.1.0/firebase-auth-compat.js"></script>
+<script defer src="/__/firebase/12.1.0/firebase-firestore-compat.js"></script>
+<script defer src="/__/firebase/init.js"></script>
+
+<script>
+window.onload = () => {
+  const auth = firebase.auth();
+  const db = firebase.firestore();
+
+  let allQuizzes = [];
+  let currentQuiz = null;
+  let currentQuestionIndex = 0;
+  let score = 0;
+  let correctAnswerList = [];
+
+  function loadQuizzes() {
+    db.collection('quizzes').orderBy('createdAt', 'desc').get().then(snapshot => {
+      allQuizzes = [];
+      snapshot.forEach(doc => {
+        allQuizzes.push({ id: doc.id, ...doc.data() });
+      });
+      displayQuizzes(allQuizzes);
+    });
+  }
+
+  function displayQuizzes(quizzes) {
+    const quizList = document.getElementById('quizList');
+    quizList.innerHTML = '';
+    quizzes.forEach(quiz => {
+      const div = document.createElement('div');
+      div.className = 'quiz-card';
+      div.innerHTML = `
+        <h3>${quiz.title}</h3>
+        <p>${quiz.description || ''}</p>
+        <button onclick="startQuiz('${quiz.id}')">Take Quiz</button>
+      `;
+      quizList.appendChild(div);
+    });
+  }
+
+  function filterQuizzes() {
+    const searchTerm = document.getElementById('searchInput').value.trim().toLowerCase();
+    const filtered = allQuizzes.filter(q => q.title.toLowerCase().includes(searchTerm));
+    displayQuizzes(filtered);
+  }
+
+  function startQuiz(id) {
+    db.collection('quizzes').doc(id).get().then(doc => {
+      currentQuiz = doc.data();
+      currentQuestionIndex = 0;
+      score = 0;
+      correctAnswerList = [];
+      document.getElementById('quizList').style.display = 'none';
+      document.getElementById('quizContainer').style.display = 'block';
+      document.getElementById('quizTitle').textContent = currentQuiz.title;
+      document.getElementById('quizDescription').textContent = currentQuiz.description;
+      showQuestion();
+    });
+  }
+
+  function showQuestion() {
+    const question = currentQuiz.questions[currentQuestionIndex];
+    document.getElementById('questionText').textContent = question.question;
+    const optionsContainer = document.getElementById('optionsContainer');
+    optionsContainer.innerHTML = '';
+    question.options.forEach((opt, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'option-btn';
+      btn.textContent = opt;
+      btn.onclick = () => {
+        if (idx + 1 === question.correctAnswer) score++;
+        correctAnswerList.push({
+          question: question.question,
+          correct: question.options[question.correctAnswer - 1]
+        });
+        nextQuestion();
+      };
+      optionsContainer.appendChild(btn);
+    });
+    document.getElementById('progress').textContent = 
+      `Question ${currentQuestionIndex + 1} of ${currentQuiz.questions.length}`;
+  }
+
+  function nextQuestion() {
+    currentQuestionIndex++;
+    if (currentQuestionIndex < currentQuiz.questions.length) {
+      showQuestion();
+    } else {
+      showResult();
+    }
+  }
+
+  function showResult() {
+    document.getElementById('quizContainer').style.display = 'none';
+    document.getElementById('resultContainer').style.display = 'block';
+    document.getElementById('scoreText').textContent = 
+      `You scored ${score} out of ${currentQuiz.questions.length}`;
+    
+    const answersDiv = document.getElementById('correctAnswers');
+    answersDiv.innerHTML = '<h3>Correct Answers:</h3>';
+    correctAnswerList.forEach((item, index) => {
+      answersDiv.innerHTML += `<p><strong>Q${index + 1}:</strong> ${item.question} <br> ✅ ${item.correct}</p>`;
+    });
+  }
+
+  auth.onAuthStateChanged(user => {
+    if (!user) {
+      window.location.href = "login.html";
+    } else {
+      loadQuizzes();
+    }
+  });
+
+  window.startQuiz = startQuiz;
+  window.filterQuizzes = filterQuizzes;
+};
+</script>
+
+</body>
+</html>
